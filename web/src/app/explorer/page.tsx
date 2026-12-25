@@ -49,6 +49,7 @@ import type {
 } from "@/types/jobscope";
 
 const PAGE_SIZE = 20;
+const IS_PUBLIC_AGGREGATE_MODE = process.env.NEXT_PUBLIC_EXPLORER_MODE === "aggregate";
 
 const SALARY_BINS = [
   { label: "$15K-$40K", min: 15000, max: 40000 },
@@ -116,7 +117,9 @@ function sortRecords(rows: ExplorerPostingRecord[], sortBy: SortOption): Explore
 
 export default function LocationExplorerPage() {
   const { data: indexData, loading: indexLoading, error: indexError, reload } =
-    useJobScopeData<ExplorerIndexData>("explorer-index.json");
+    useJobScopeData<ExplorerIndexData>(
+      IS_PUBLIC_AGGREGATE_MODE ? "explorer-public.json" : "explorer-index.json"
+    );
 
   // Geographical dependent filters
   const [country, setCountry] = useState<string>("ALL");
@@ -168,7 +171,7 @@ export default function LocationExplorerPage() {
     remoteFilter !== "ALL";
 
   const targetShardFiles = useMemo(() => {
-    if (!indexData || !hasAnyFilter) return [];
+    if (IS_PUBLIC_AGGREGATE_MODE || !indexData || !hasAnyFilter) return [];
 
     if (country !== "ALL") {
       const cNode = indexData.geoTree.find((c) => c.country === country);
@@ -295,11 +298,54 @@ export default function LocationExplorerPage() {
   const analysis = useMemo(() => {
     if (!indexData) return null;
 
+    if (IS_PUBLIC_AGGREGATE_MODE) {
+      const g = indexData.globalSnapshot;
+      const cNode =
+        country !== "ALL"
+          ? indexData.geoTree.find((c) => c.country === country) ?? null
+          : null;
+      const sNode =
+        cNode && stateVal !== "ALL"
+          ? cNode.states.find((s) => s.state === stateVal) ?? null
+          : null;
+      const ctNode =
+        sNode && city !== "ALL"
+          ? sNode.cities.find((ct) => ct.city === city) ?? null
+          : null;
+
+      const selectedPostingCount = ctNode
+        ? ctNode.postingCount
+        : sNode
+        ? sNode.postingCount
+        : cNode
+        ? cNode.postingCount
+        : g.totalPostings;
+
+      return {
+        isGlobalSnapshot: true,
+        isAggregatePublic: true,
+        totalPostings: selectedPostingCount,
+        hiringCompanies: g.hiringCompanies,
+        validatedSalaryCount: g.validatedSalaryCount,
+        avgSalaryUsd: g.avgSalaryUsd,
+        medianSalaryUsd: g.medianSalaryUsd,
+        entryLevelCount: g.entryLevelCount,
+        topSkill: g.topSkills[0] ?? null,
+        topRoles: g.topRoles,
+        topCompanies: g.topCompanies,
+        topSkills: g.topSkills,
+        salaryHistogram: g.salaryHistogram,
+        matchingRows: [] as ExplorerPostingRecord[],
+        displayTotalRows: 0,
+      };
+    }
+
     if (!hasAnyFilter) {
       const g = indexData.globalSnapshot;
       const sampleSorted = sortRecords(g.samplePostings, sortBy);
       return {
         isGlobalSnapshot: true,
+        isAggregatePublic: false,
         totalPostings: g.totalPostings,
         hiringCompanies: g.hiringCompanies,
         validatedSalaryCount: g.validatedSalaryCount,
@@ -379,6 +425,7 @@ export default function LocationExplorerPage() {
 
     return {
       isGlobalSnapshot: false,
+      isAggregatePublic: false,
       totalPostings: filtered.length,
       hiringCompanies: companiesSet.size,
       validatedSalaryCount: salaries.length,
@@ -397,6 +444,8 @@ export default function LocationExplorerPage() {
     indexData,
     hasAnyFilter,
     loadedRecords,
+    country,
+    stateVal,
     city,
     industry,
     experienceLevel,
@@ -517,6 +566,14 @@ export default function LocationExplorerPage() {
             validated USD records (<code>annual_salary_usd_clean</code>) only. City counts group
             parsed city/state names (e.g., Austin, TX = 1,083 &ldquo;Austin, TX&rdquo; + 2
             &ldquo;Austin, Texas, United States&rdquo; = 1,085).
+            {IS_PUBLIC_AGGREGATE_MODE && (
+              <>
+                {" "}
+                <strong>Public Deployment Mode:</strong> Displays aggregated location counts and
+                global market distributions only. Individual job-posting records and CSV downloads
+                are disabled pending dataset redistribution confirmation.
+              </>
+            )}
           </span>
         </div>
       </DisclaimerNote>
@@ -528,19 +585,21 @@ export default function LocationExplorerPage() {
             Geographical &amp; Role Filters
           </h3>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
-              disabled={exportingCsv || !analysis || analysis.totalPostings === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-40"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {exportingCsv
-                ? "Preparing CSV..."
-                : `Download Filtered Jobs (CSV${
-                    analysis ? ` • ${formatNumber(analysis.totalPostings)}` : ""
-                  })`}
-            </button>
+            {!IS_PUBLIC_AGGREGATE_MODE && (
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                disabled={exportingCsv || !analysis || analysis.totalPostings === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-40"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exportingCsv
+                  ? "Preparing CSV..."
+                  : `Download Filtered Jobs (CSV${
+                      analysis ? ` • ${formatNumber(analysis.totalPostings)}` : ""
+                    })`}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleClearFilters}
@@ -639,7 +698,8 @@ export default function LocationExplorerPage() {
           </div>
         </div>
 
-        {/* Row 2: Secondary Attribute Filters */}
+        {/* Row 2: Secondary Attribute Filters (local full-explorer mode only) */}
+        {!IS_PUBLIC_AGGREGATE_MODE && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div>
             <label
@@ -761,6 +821,7 @@ export default function LocationExplorerPage() {
             </select>
           </div>
         </div>
+        )}
       </section>
 
       {/* Shard Loading Progress */}
@@ -952,11 +1013,16 @@ export default function LocationExplorerPage() {
             </ChartCard>
           </div>
 
-          {/* Matching Postings List with Sorting & Pagination */}
           <ChartCard
-            title="Matching Historical Job Postings"
+            title={
+              IS_PUBLIC_AGGREGATE_MODE
+                ? "Aggregated Location Posting Counts"
+                : "Matching Historical Job Postings"
+            }
             subtitle={
-              analysis.isGlobalSnapshot
+              IS_PUBLIC_AGGREGATE_MODE
+                ? "Individual job-posting records are excluded from the public deployment. Select a Country, State, or City above to inspect aggregate posting counts."
+                : analysis.isGlobalSnapshot
                 ? "Showing most recent 100 sample postings globally. Select a Country or State (or apply a filter) to browse all matching postings."
                 : `Showing ${(safePage - 1) * PAGE_SIZE + 1}-${Math.min(
                     safePage * PAGE_SIZE,
@@ -964,6 +1030,54 @@ export default function LocationExplorerPage() {
                   )} of ${formatNumber(analysis.displayTotalRows)} matching postings`
             }
           >
+            {IS_PUBLIC_AGGREGATE_MODE ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3 font-semibold">
+                        {stateVal !== "ALL"
+                          ? "City"
+                          : country !== "ALL"
+                          ? "State / Territory"
+                          : "Country / Region"}
+                      </th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Posting Count</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(stateVal !== "ALL"
+                      ? availableCities.slice(0, 30).map((ct) => ({
+                          label: ct.city,
+                          count: ct.postingCount,
+                        }))
+                      : country !== "ALL"
+                      ? availableStates.slice(0, 30).map((s) => ({
+                          label: s.stateName ?? getFullStateName(s.state),
+                          count: s.postingCount,
+                        }))
+                      : indexData.geoTree.map((c) => ({
+                          label: c.country,
+                          count: c.postingCount,
+                        }))
+                    ).map((row) => (
+                      <tr key={row.label} className="hover:bg-slate-50/70">
+                        <td className="py-2 px-3 text-slate-800 font-medium">{row.label}</td>
+                        <td className="py-2 px-3 text-right text-slate-700 tabular-nums">
+                          {formatNumber(row.count)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-3 text-xs text-slate-500">
+                  Note: KPI summary cards and charts above reflect global market totals (123,849
+                  postings) when individual shards are not hosted. For city-level salary and remote
+                  breakdowns, see the <strong>Locations</strong> page.
+                </p>
+              </div>
+            ) : (
+            <>
             <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs text-slate-500">
                 Page {safePage} of {formatNumber(totalPages)}
@@ -1093,6 +1207,8 @@ export default function LocationExplorerPage() {
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
+            )}
+            </>
             )}
           </ChartCard>
         </>

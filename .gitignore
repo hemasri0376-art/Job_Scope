@@ -71,4 +71,8 @@ web/.vercel/
 
 
 /powerbi/*.pbix
-/web/public/data/
+
+# Web data: allow only deployment-safe aggregate JSON files;
+# exclude individual job-posting shards and sample-bearing index.
+/web/public/data/explorer/
+/web/public/data/explorer-index.json

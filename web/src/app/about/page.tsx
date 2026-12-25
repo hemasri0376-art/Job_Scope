@@ -89,7 +89,8 @@ export default function AboutPage() {
             </div>
             <p className="text-xs text-slate-600">
               Next.js (App Router), TypeScript, Tailwind CSS, Recharts, Lucide Icons, and
-              lightweight JSON exports (&lt;1 MB total) compatible with Vercel.
+              deployment-safe aggregated JSON exports (1.18 MB across 8 files; 11.91 MB locally
+              when optional Location Explorer shards are present).
             </p>
           </div>
         </div>
@@ -127,6 +128,15 @@ export default function AboutPage() {
             <strong>Geographic Granularity:</strong> Country-only aggregates (&ldquo;United
             States&rdquo;, 8,125 rows) and unstructured metro strings (6,072 rows) are separated
             from city-level hub rankings.
+          </li>
+          <li>
+            <strong>Attribution, License &amp; Public Redistribution:</strong> Derived from a
+            historical, publicly shared LinkedIn job-postings snapshot (verify original source
+            license terms, e.g., Kaggle CC BY-SA 4.0, and LinkedIn Terms of Service before
+            redistributing raw records). The public Vercel deployment serves{" "}
+            <strong>aggregated market insights only</strong> (<code>1.18 MB</code>) and excludes
+            raw CSVs, the local SQLite database (<code>671 MB</code>), Power BI{" "}
+            <code>.pbix</code> workbook, and individual job-posting shards.
           </li>
         </ul>
       </ChartCard>
