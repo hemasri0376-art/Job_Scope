@@ -10,6 +10,7 @@ const explorerMode =
   process.env.NEXT_PUBLIC_EXPLORER_MODE ?? (hasFullExplorer ? "full" : "aggregate");
 
 const nextConfig: NextConfig = {
+  output: "export",
   images: {
     unoptimized: true,
   },
