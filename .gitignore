@@ -1,0 +1,74 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Environment variables and secrets
+.env
+.env.local
+*.env
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Data files (keep directory structure via .gitkeep)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/external/*
+!data/external/.gitkeep
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Power BI large generated CSV exports (regenerable via python -m src.powerbi_prep)
+powerbi/data/*.csv
+!powerbi/data/.gitkeep
+
+# IDE & editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files (Windows / macOS)
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Streamlit local secrets
+.streamlit/secrets.toml
+
+# Next.js web application artifacts
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
+
+
+
+/powerbi/*.pbix
+/web/public/data/
